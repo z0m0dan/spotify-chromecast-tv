@@ -2,14 +2,27 @@
 
 Muestra en un Chromecast el logo del negocio, la canción que suena en Spotify (en otro dispositivo) y las siguientes de la cola. El audio no se mueve.
 
-## Despliegue (Dokploy)
+Son dos servicios en Dokploy, los dos desde este repo:
 
-- Build Type: **Dockerfile**. nginx escucha en el puerto **4245**.
-- Variable de entorno: `SPOTIFY_CLIENT_ID` (de developer.spotify.com/dashboard).
-- Redirect URI de la app de Spotify: la URL pública exacta, con `/` final.
-- Logo opcional: agrega `logo.png` en la raíz del repo.
+| Servicio | Dockerfile | Qué hace |
+|---|---|---|
+| **web** | `Dockerfile` | La página. nginx en el puerto **4245**. Va expuesta por el túnel de Cloudflare. |
+| **caster** | `caster/Dockerfile` | Vigila el Chromecast: si está libre le manda la página y cada ~50 min le pasa un token nuevo de Spotify. Sin dominio. |
 
-## Uso
+## Variables de entorno
 
-1. Abre la URL en una computadora → **Conectar Spotify**.
-2. Ejecuta el comando `catt cast_site "..."` que muestra la página (misma red que el Chromecast).
+**web**
+- `SPOTIFY_CLIENT_ID`
+
+**caster**
+- `SPOTIFY_CLIENT_ID`
+- `SPOTIFY_REFRESH_TOKEN`: lo da la página al tocar **Conectar Spotify**.
+- `CHROMECAST_IP`: IP fija del Chromecast en tu red (resérvala en el router).
+- `PAGE_URL`: `https://chromecast.qbendicioncoffe.com/`
+- Volumen montado en `/data` (guarda el token renovado).
+
+## Primera vez
+
+1. Despliega **web** y abre la URL → **Conectar Spotify** → copia el token.
+2. Pon el token en `SPOTIFY_REFRESH_TOKEN` del **caster** y despliégalo.
+3. En los logs del caster debe aparecer `Página enviada a la TV`.

@@ -32,9 +32,9 @@
   <p id="status">Conecta la cuenta de Spotify que suena en el celular del negocio.</p>
   <button id="login">Conectar Spotify</button>
   <div id="done" hidden>
-    <p>Listo. En la Terminal de esta computadora (misma red Wi‑Fi que la TV) ejecuta:</p>
+    <p>Listo. Copia este valor en la variable <b>SPOTIFY_REFRESH_TOKEN</b> del servicio <b>caster</b> en Dokploy y vuelve a desplegarlo:</p>
     <textarea id="cmd" rows="5" readonly onclick="this.select()"></textarea>
-    <p><b>No abras ese enlace en este navegador</b>: es solo para la TV.</p>
+    <p>Es como una contraseña: no lo compartas.</p>
   </div>
 </div>
 
@@ -60,10 +60,6 @@ const POLL_MS = 5000;    // cada cuánto pregunta a Spotify
 
 const REDIRECT = location.origin + location.pathname;
 const $ = function (id) { return document.getElementById(id); };
-const ls = {
-  get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
-  set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
-};
 
 async function token(params) {
   const r = await fetch('https://accounts.spotify.com/api/token', {
@@ -99,26 +95,16 @@ async function finishLogin(code) {
   const j = await token({ grant_type: 'authorization_code', code: code, redirect_uri: REDIRECT, code_verifier: sessionStorage.getItem('verifier') });
   $('status').textContent = 'Cuenta conectada.';
   $('login').hidden = true;
-  $('cmd').value = 'catt cast_site "' + REDIRECT + '#rt=' + encodeURIComponent(j.refresh_token) + '"';
+  $('cmd').value = j.refresh_token;
   $('done').hidden = false;
 }
 
-// ---------- TV ----------
-let rt, access = null, expires = 0, lastCover;
+// ---------- TV: el caster del servidor pone un token de acceso fresco en #at= ----------
+let lastCover;
 
-async function getAccess() {
-  if (access && Date.now() < expires) return access;
-  const j = await token({ grant_type: 'refresh_token', refresh_token: rt });
-  if (j.refresh_token) { rt = j.refresh_token; ls.set('rt', rt); } // Spotify puede rotarlo
-  access = j.access_token;
-  expires = Date.now() + (j.expires_in - 60) * 1000;
-  return access;
-}
+function accessToken() { return new URLSearchParams(location.hash.slice(1)).get('at'); }
 
-function startTv(hashRt) {
-  // ponytail: si el enlace es el mismo de antes, usa el token rotado guardado; si es nuevo, manda el enlace
-  rt = hashRt !== ls.get('seed') ? hashRt : (ls.get('rt') || hashRt);
-  ls.set('seed', hashRt); ls.set('rt', rt);
+function startTv() {
   $('tv').style.display = 'flex';
   $('logo').onerror = function () { this.style.display = 'none'; };
   poll();
@@ -127,11 +113,10 @@ function startTv(hashRt) {
 async function poll() {
   let wait = POLL_MS;
   try {
-    const r = await fetch('https://api.spotify.com/v1/me/player/queue', { headers: { Authorization: 'Bearer ' + await getAccess() } });
+    const r = await fetch('https://api.spotify.com/v1/me/player/queue', { headers: { Authorization: 'Bearer ' + accessToken() } });
     if (r.status === 429) wait = (Number(r.headers.get('Retry-After')) || 30) * 1000;
-    else if (r.status === 401) access = null;
-    else if (r.ok) render(await r.json());
-    $('err').textContent = '';
+    else if (r.ok) { render(await r.json()); $('err').textContent = ''; }
+    else $('err').textContent = 'Spotify respondió ' + r.status + ', esperando token nuevo del servidor';
   } catch (e) {
     $('err').textContent = 'Sin conexión con Spotify (' + e.message + ')';
   }
@@ -164,10 +149,9 @@ function render(q) {
 }
 
 // ---------- Arranque ----------
-const hashRt = new URLSearchParams(location.hash.slice(1)).get('rt');
 const code = new URLSearchParams(location.search).get('code');
 $('login').onclick = login;
-if (hashRt) startTv(hashRt);
+if (accessToken()) startTv();
 else {
   $('setup').style.display = 'block';
   if (code) finishLogin(code).catch(function (e) { $('status').textContent = 'Error: ' + e.message; });
