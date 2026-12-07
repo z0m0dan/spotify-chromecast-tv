@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sonando ahora</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #111; color: #fff; font-family: system-ui, sans-serif; height: 100vh; overflow: hidden; }
+  #setup { display: none; max-width: 640px; margin: 10vh auto; padding: 0 16px; line-height: 1.6; }
+  #setup h1 { margin-bottom: 16px; }
+  #setup textarea { width: 100%; font: 14px monospace; padding: 8px; margin: 8px 0; }
+  button { font: inherit; padding: 10px 20px; margin: 12px 0; cursor: pointer; }
+  #tv { display: none; height: 100vh; padding: 5vh 6vw; flex-direction: column; }
+  #logo { height: 14vh; align-self: flex-start; }
+  main { flex: 1; display: flex; gap: 5vw; align-items: center; min-height: 0; }
+  #cover { width: 55vh; height: 55vh; flex: none; object-fit: cover; border-radius: 12px; background: #222; }
+  #info { min-width: 0; }
+  #title { font-size: 6.5vh; font-weight: 700; line-height: 1.15; }
+  #artist { font-size: 4vh; opacity: .7; margin-top: 1vh; }
+  h2 { font-size: 2.6vh; text-transform: uppercase; letter-spacing: .12em; opacity: .5; margin: 6vh 0 1.5vh; }
+  #next { list-style: none; }
+  #next li { font-size: 3.2vh; margin: 1.3vh 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #next span { opacity: .55; }
+  #err { position: fixed; bottom: 2vh; right: 3vw; font-size: 2vh; opacity: .5; }
+</style>
+</head>
+<body>
+
+<div id="setup">
+  <h1>Pantalla Spotify</h1>
+  <p id="status">Conecta la cuenta de Spotify que suena en el celular del negocio.</p>
+  <button id="login">Conectar Spotify</button>
+  <div id="done" hidden>
+    <p>Listo. En la Terminal de esta computadora (misma red Wi‑Fi que la TV) ejecuta:</p>
+    <textarea id="cmd" rows="5" readonly onclick="this.select()"></textarea>
+    <p><b>No abras ese enlace en este navegador</b>: es solo para la TV.</p>
+  </div>
+</div>
+
+<div id="tv">
+  <img id="logo" src="logo.png" alt="">
+  <main>
+    <img id="cover" alt="">
+    <div id="info">
+      <div id="title">Cargando…</div>
+      <div id="artist"></div>
+      <h2>A continuación</h2>
+      <ol id="next"></ol>
+    </div>
+  </main>
+  <div id="err"></div>
+</div>
+
+<script src="config.js"></script>
+<script>
+const CLIENT_ID = window.SPOTIFY_CLIENT_ID || ''; // variable de entorno SPOTIFY_CLIENT_ID (ver default.conf.template)
+const NEXT_COUNT = 5;    // canciones en "A continuación"
+const POLL_MS = 5000;    // cada cuánto pregunta a Spotify
+
+const REDIRECT = location.origin + location.pathname;
+const $ = function (id) { return document.getElementById(id); };
+const ls = {
+  get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+};
+
+async function token(params) {
+  const r = await fetch('https://accounts.spotify.com/api/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams(Object.assign({ client_id: CLIENT_ID }, params))
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error_description || j.error || r.status);
+  return j;
+}
+
+// ---------- Computadora: login una sola vez (PKCE) ----------
+function b64url(buf) {
+  return btoa(String.fromCharCode.apply(null, new Uint8Array(buf)))
+    .replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+}
+
+async function login() {
+  if (!CLIENT_ID) { $('status').textContent = 'Falta la variable de entorno SPOTIFY_CLIENT_ID en el servidor.'; return; }
+  const verifier = b64url(crypto.getRandomValues(new Uint8Array(64)));
+  sessionStorage.setItem('verifier', verifier);
+  const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+  location = 'https://accounts.spotify.com/authorize?' + new URLSearchParams({
+    client_id: CLIENT_ID, response_type: 'code', redirect_uri: REDIRECT,
+    scope: 'user-read-currently-playing user-read-playback-state',
+    code_challenge_method: 'S256', code_challenge: challenge
+  });
+}
+
+async function finishLogin(code) {
+  history.replaceState(null, '', REDIRECT);
+  const j = await token({ grant_type: 'authorization_code', code: code, redirect_uri: REDIRECT, code_verifier: sessionStorage.getItem('verifier') });
+  $('status').textContent = 'Cuenta conectada.';
+  $('login').hidden = true;
+  $('cmd').value = 'catt cast_site "' + REDIRECT + '#rt=' + encodeURIComponent(j.refresh_token) + '"';
+  $('done').hidden = false;
+}
+
+// ---------- TV ----------
+let rt, access = null, expires = 0, lastCover;
+
+async function getAccess() {
+  if (access && Date.now() < expires) return access;
+  const j = await token({ grant_type: 'refresh_token', refresh_token: rt });
+  if (j.refresh_token) { rt = j.refresh_token; ls.set('rt', rt); } // Spotify puede rotarlo
+  access = j.access_token;
+  expires = Date.now() + (j.expires_in - 60) * 1000;
+  return access;
+}
+
+function startTv(hashRt) {
+  // ponytail: si el enlace es el mismo de antes, usa el token rotado guardado; si es nuevo, manda el enlace
+  rt = hashRt !== ls.get('seed') ? hashRt : (ls.get('rt') || hashRt);
+  ls.set('seed', hashRt); ls.set('rt', rt);
+  $('tv').style.display = 'flex';
+  $('logo').onerror = function () { this.style.display = 'none'; };
+  poll();
+}
+
+async function poll() {
+  let wait = POLL_MS;
+  try {
+    const r = await fetch('https://api.spotify.com/v1/me/player/queue', { headers: { Authorization: 'Bearer ' + await getAccess() } });
+    if (r.status === 429) wait = (Number(r.headers.get('Retry-After')) || 30) * 1000;
+    else if (r.status === 401) access = null;
+    else if (r.ok) render(await r.json());
+    $('err').textContent = '';
+  } catch (e) {
+    $('err').textContent = 'Sin conexión con Spotify (' + e.message + ')';
+  }
+  setTimeout(poll, wait);
+}
+
+function artists(x) {
+  return (x.artists || (x.show ? [x.show] : [])).map(function (a) { return a.name; }).join(', ');
+}
+
+function render(q) {
+  const t = q.currently_playing;
+  $('title').textContent = t ? t.name : 'Nada sonando';
+  $('artist').textContent = t ? artists(t) : '';
+  const imgs = t ? (t.album ? t.album.images : t.images) : [];
+  const cover = imgs && imgs[0] ? imgs[0].url : '';
+  if (cover !== lastCover) { $('cover').src = lastCover = cover; }
+  $('cover').style.visibility = cover ? 'visible' : 'hidden';
+
+  const ul = $('next');
+  ul.textContent = '';
+  (q.queue || []).slice(0, NEXT_COUNT).forEach(function (x) {
+    const li = document.createElement('li');
+    const s = document.createElement('span');
+    li.textContent = x.name;
+    s.textContent = ' — ' + artists(x);
+    li.appendChild(s);
+    ul.appendChild(li);
+  });
+}
+
+// ---------- Arranque ----------
+const hashRt = new URLSearchParams(location.hash.slice(1)).get('rt');
+const code = new URLSearchParams(location.search).get('code');
+$('login').onclick = login;
+if (hashRt) startTv(hashRt);
+else {
+  $('setup').style.display = 'block';
+  if (code) finishLogin(code).catch(function (e) { $('status').textContent = 'Error: ' + e.message; });
+}
+</script>
+</body>
+</html>

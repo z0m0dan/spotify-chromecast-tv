@@ -1,0 +1,11 @@
+# La imagen de nginx reemplaza ${SPOTIFY_CLIENT_ID} con la variable de entorno al arrancar.
+server {
+    listen 4245;
+    root /usr/share/nginx/html;
+
+    location = /config.js {
+        default_type application/javascript;
+        add_header Cache-Control no-store;
+        return 200 "window.SPOTIFY_CLIENT_ID = '${SPOTIFY_CLIENT_ID}';\n";
+    }
+}
