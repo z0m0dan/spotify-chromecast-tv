@@ -18,7 +18,7 @@ Son dos servicios en Dokploy, los dos desde este repo:
 - `SPOTIFY_CLIENT_ID`
 - `SPOTIFY_REFRESH_TOKEN`: lo da la página al tocar **Conectar Spotify**.
 - `CHROMECAST_IP`: IP fija del Chromecast en tu red (resérvala en el router).
-- `PAGE_URL`: `https://chromecast.qbendicioncoffe.com/`
+- `PAGE_URL`: `https://chromecast.qbendicioncoffe.com/` (usa `https://chromecast.qbendicioncoffe.com/?lite` si el Chromecast va lento: quita blur y animaciones)
 - Volumen montado en `/data` (guarda el token renovado).
 
 ## Primera vez

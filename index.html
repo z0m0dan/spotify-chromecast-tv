@@ -4,30 +4,111 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sonando ahora</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
 <style>
+  :root {
+    --bg: #151316;
+    --text: #f3eef1;
+    --amber: #f59e0b;
+    --glass: rgba(255, 255, 255, .08);
+    --glass-strong: rgba(255, 255, 255, .12);
+    --edge: rgba(255, 255, 255, .16);
+    --ease: cubic-bezier(.22, 1, .36, 1);
+  }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { background: #111; color: #fff; font-family: system-ui, sans-serif; height: 100vh; overflow: hidden; }
-  #setup { display: none; max-width: 640px; margin: 10vh auto; padding: 0 16px; line-height: 1.6; }
-  #setup h1 { margin-bottom: 16px; }
-  #setup textarea { width: 100%; font: 14px monospace; padding: 8px; margin: 8px 0; }
-  button { font: inherit; padding: 10px 20px; margin: 12px 0; cursor: pointer; }
-  #tv { display: none; height: 100vh; padding: 5vh 6vw; flex-direction: column; }
-  #logo { height: 14vh; align-self: flex-start; }
-  main { flex: 1; display: flex; gap: 5vw; align-items: center; min-height: 0; }
-  #cover { width: 55vh; height: 55vh; flex: none; object-fit: cover; border-radius: 12px; background: #222; }
-  #info { min-width: 0; }
-  #title { font-size: 6.5vh; font-weight: 700; line-height: 1.15; }
-  #artist { font-size: 4vh; opacity: .7; margin-top: 1vh; }
-  h2 { font-size: 2.6vh; text-transform: uppercase; letter-spacing: .12em; opacity: .5; margin: 6vh 0 1.5vh; }
-  #next { list-style: none; }
-  #next li { font-size: 3.2vh; margin: 1.3vh 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #next span { opacity: .55; }
-  #err { position: fixed; bottom: 2vh; right: 3vw; font-size: 2vh; opacity: .5; }
+  body { background: var(--bg); color: var(--text); font-family: Inter, system-ui, sans-serif; height: 100vh; overflow: hidden; }
+  h1, .title { font-family: 'Plus Jakarta Sans', Inter, sans-serif; }
+
+  /* ---------- Fondo: portada difuminada + brillos ---------- */
+  .bg { position: fixed; inset: -10%; background: center / cover no-repeat; filter: blur(50px) saturate(1.4) brightness(.5);
+        opacity: 0; transition: opacity 1.6s ease; }
+  .bg.on { opacity: 1; }
+  .shade { position: fixed; inset: 0; background: radial-gradient(ellipse at 30% 50%, transparent 0%, rgba(21,19,22,.55) 70%); }
+  .blob { position: fixed; border-radius: 50%; pointer-events: none; will-change: transform; }
+  .b1 { width: 70vh; height: 70vh; top: -25vh; left: -15vh; background: radial-gradient(circle, rgba(245,158,11,.28), transparent 65%); animation: float1 22s ease-in-out infinite; }
+  .b2 { width: 80vh; height: 80vh; top: 15vh; right: -30vh; background: radial-gradient(circle, rgba(124,58,237,.30), transparent 65%); animation: float2 26s ease-in-out infinite; }
+  .b3 { width: 60vh; height: 60vh; bottom: -30vh; left: 35%; background: radial-gradient(circle, rgba(255,145,158,.18), transparent 65%); animation: float1 30s ease-in-out infinite reverse; }
+  @keyframes float1 { 50% { transform: translate(8vh, 6vh) scale(1.1); } }
+  @keyframes float2 { 50% { transform: translate(-10vh, -5vh) scale(.92); } }
+
+  .glass { background: var(--glass); border: 1px solid var(--edge); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+           box-shadow: 0 1.5vh 6vh rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.12); }
+
+  /* ---------- TV ---------- */
+  /* Izquierda 60%: carátula + datos debajo. Derecha 40%: logo + siguientes */
+  #tv { display: none; position: relative; height: 100vh; padding: 4vh 4vw; grid-template-columns: 60% 1fr; gap: 3vw; }
+  #left { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; }
+  #right { display: flex; flex-direction: column; justify-content: center; gap: 4vh; min-width: 0; }
+  #brand { align-self: center; padding: 1.4vh 3vh; border-radius: 99px; animation: fadeDown 1s var(--ease) both; }
+  #logo { height: 8vh; display: block; }
+
+  #art { position: relative; flex: none; width: 68vh; height: 68vh; border-radius: 3vh; }
+  #art::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+                border: 1px solid var(--edge); background: linear-gradient(135deg, rgba(255,255,255,.18), transparent 40%); }
+  #cover { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; display: block; background: var(--glass);
+           box-shadow: 0 4vh 10vh rgba(0,0,0,.55); }
+
+  #now { width: 68vh; margin-top: 2.6vh; text-shadow: 0 .3vh 2vh rgba(0,0,0,.5); }
+  .label { display: flex; align-items: center; gap: 1.4vh; font-size: 1.7vh; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: var(--amber); }
+  .eq { display: flex; align-items: flex-end; gap: .4vh; height: 2.2vh; }
+  .eq i { width: .5vh; height: 100%; border-radius: 1vh; background: var(--amber); transform-origin: bottom; animation: eq 1s ease-in-out infinite; }
+  .eq i:nth-child(2) { animation-duration: .8s; animation-delay: -.3s; }
+  .eq i:nth-child(3) { animation-duration: 1.2s; animation-delay: -.6s; }
+  .eq i:nth-child(4) { animation-duration: .9s; animation-delay: -.2s; }
+  @keyframes eq { 0%, 100% { transform: scaleY(.25); } 50% { transform: scaleY(1); } }
+  #title { font-size: 5.2vh; font-weight: 700; line-height: 1.1; letter-spacing: -.02em; margin-top: 1.2vh;
+           white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #artist { font-size: 3vh; font-weight: 500; opacity: .85; margin-top: .6vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #album { font-size: 2.1vh; opacity: .5; margin-top: .4vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  #queue { border-radius: 3vh; padding: 3vh; }
+  #queue h2 { font-size: 1.7vh; font-weight: 600; letter-spacing: .18em; opacity: .55; margin-bottom: 2vh; }
+  #next { list-style: none; display: flex; flex-direction: column; gap: 1.6vh; }
+  #next li { display: flex; align-items: center; gap: 2vh; min-width: 0; padding: 1.2vh; border-radius: 2vh;
+             background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); animation: slideIn .7s var(--ease) both; }
+  #next li:nth-child(2) { animation-delay: .12s; }
+  #next li:nth-child(3) { animation-delay: .24s; }
+  #next img { width: 8vh; height: 8vh; border-radius: 1.2vh; object-fit: cover; flex: none; background: var(--glass); }
+  #next div { min-width: 0; }
+  #next b, #next small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #next b { font-size: 2.4vh; font-weight: 600; }
+  #next small { font-size: 1.9vh; opacity: .6; margin-top: .3vh; }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(4vh); } }
+
+  /* Entrada al cambiar de canción */
+  .enter #cover { animation: pop 1s var(--ease) both; }
+  .enter .label { animation: rise .8s var(--ease) both; }
+  .enter #title { animation: rise .8s .08s var(--ease) both; }
+  .enter #artist { animation: rise .8s .16s var(--ease) both; }
+  .enter #album { animation: rise .8s .24s var(--ease) both; }
+  @keyframes pop { from { opacity: 0; transform: scale(.92) rotate(-1.5deg); } }
+  @keyframes rise { from { opacity: 0; transform: translateY(2.5vh); } }
+  @keyframes fadeDown { from { opacity: 0; transform: translateY(-2vh); } }
+
+  #err { position: fixed; bottom: 2vh; right: 3vw; font-size: 1.6vh; opacity: .45; }
+
+  /* ponytail: ?lite en PAGE_URL apaga blur y animaciones si el Chromecast va lento */
+  .lite .glass { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(40,36,42,.85); }
+  .lite .blob, .lite .eq i { animation: none; }
+
+  /* ---------- Configuración (computadora) ---------- */
+  #setup { display: none; position: relative; max-width: 640px; margin: 10vh auto; padding: 32px; border-radius: 24px; line-height: 1.6; }
+  #setup h1 { margin-bottom: 12px; }
+  #setup textarea { width: 100%; font: 14px monospace; padding: 10px; margin: 10px 0; border-radius: 10px; border: 1px solid var(--edge); background: rgba(0,0,0,.3); color: var(--text); }
+  button { font: 600 16px Inter, sans-serif; padding: 12px 24px; margin: 14px 0 0; border: 0; border-radius: 99px; background: var(--amber); color: #2a1700; cursor: pointer; }
 </style>
 </head>
 <body>
+<div class="bg" id="bg0"></div>
+<div class="bg" id="bg1"></div>
+<div class="shade"></div>
+<div class="blob b1"></div>
+<div class="blob b2"></div>
+<div class="blob b3"></div>
 
-<div id="setup">
+<div id="setup" class="glass">
   <h1>Pantalla Spotify</h1>
   <p id="status">Conecta la cuenta de Spotify que suena en el celular del negocio.</p>
   <button id="login">Conectar Spotify</button>
@@ -39,23 +120,29 @@
 </div>
 
 <div id="tv">
-  <img id="logo" src="logo.png" alt="">
-  <main>
-    <img id="cover" alt="">
-    <div id="info">
-      <div id="title">Cargando…</div>
+  <div id="left">
+    <div id="art"><img id="cover" alt=""></div>
+    <section id="now">
+      <div class="label"><span class="eq"><i></i><i></i><i></i><i></i></span>Sonando ahora</div>
+      <div id="title" class="title">Cargando…</div>
       <div id="artist"></div>
-      <h2>A continuación</h2>
+      <div id="album"></div>
+    </section>
+  </div>
+  <div id="right">
+    <div id="brand" class="glass"><img id="logo" src="logo.png" alt=""></div>
+    <section id="queue" class="glass">
+      <h2>A CONTINUACIÓN</h2>
       <ol id="next"></ol>
-    </div>
-  </main>
+    </section>
+  </div>
   <div id="err"></div>
 </div>
 
 <script src="config.js"></script>
 <script>
 const CLIENT_ID = window.SPOTIFY_CLIENT_ID || ''; // variable de entorno SPOTIFY_CLIENT_ID (ver default.conf.template)
-const NEXT_COUNT = 5;    // canciones en "A continuación"
+const NEXT_COUNT = 3;    // canciones en "A continuación"
 const POLL_MS = 5000;    // cada cuánto pregunta a Spotify
 
 const REDIRECT = location.origin + location.pathname;
@@ -100,13 +187,14 @@ async function finishLogin(code) {
 }
 
 // ---------- TV: el caster del servidor pone un token de acceso fresco en #at= ----------
-let lastCover;
+let lastTrack, lastQueue, bgFront = 0;
 
 function accessToken() { return new URLSearchParams(location.hash.slice(1)).get('at'); }
 
 function startTv() {
-  $('tv').style.display = 'flex';
-  $('logo').onerror = function () { this.style.display = 'none'; };
+  if (location.search.indexOf('lite') >= 0) document.body.classList.add('lite');
+  $('tv').style.display = 'grid';
+  $('logo').onerror = function () { $('brand').style.display = 'none'; };
   poll();
 }
 
@@ -127,23 +215,62 @@ function artists(x) {
   return (x.artists || (x.show ? [x.show] : [])).map(function (a) { return a.name; }).join(', ');
 }
 
+// Spotify da las imágenes de mayor a menor: 640, 300, 64
+function image(x, i) {
+  const imgs = (x.album ? x.album.images : x.images) || [];
+  const img = imgs[Math.min(i, imgs.length - 1)];
+  return img ? img.url : '';
+}
+
+function key(x) { return x ? (x.uri || x.name) : ''; }
+
 function render(q) {
   const t = q.currently_playing;
+  if (key(t) !== lastTrack) { lastTrack = key(t); showTrack(t); }
+
+  const next = (q.queue || []).slice(0, NEXT_COUNT);
+  const qk = next.map(key).join('|');
+  if (qk !== lastQueue) { lastQueue = qk; showQueue(next); }
+}
+
+function showTrack(t) {
   $('title').textContent = t ? t.name : 'Nada sonando';
   $('artist').textContent = t ? artists(t) : '';
-  const imgs = t ? (t.album ? t.album.images : t.images) : [];
-  const cover = imgs && imgs[0] ? imgs[0].url : '';
-  if (cover !== lastCover) { $('cover').src = lastCover = cover; }
+  $('album').textContent = t && t.album ? t.album.name : '';
+  const cover = t ? image(t, 0) : '';
+  $('cover').src = cover;
   $('cover').style.visibility = cover ? 'visible' : 'hidden';
 
+  // Fondo: alterna dos capas para que la portada difuminada cambie con fundido
+  if (cover) {
+    bgFront = 1 - bgFront;
+    $('bg' + bgFront).style.backgroundImage = 'url("' + image(t, 1) + '")';
+    $('bg' + bgFront).classList.add('on');
+    $('bg' + (1 - bgFront)).classList.remove('on');
+  }
+
+  // Reinicia las animaciones de entrada
+  const tv = $('tv');
+  tv.classList.remove('enter');
+  void tv.offsetWidth;
+  tv.classList.add('enter');
+}
+
+function showQueue(next) {
   const ul = $('next');
   ul.textContent = '';
-  (q.queue || []).slice(0, NEXT_COUNT).forEach(function (x) {
+  $('queue').style.display = next.length ? '' : 'none';
+  next.forEach(function (x) {
     const li = document.createElement('li');
-    const s = document.createElement('span');
-    li.textContent = x.name;
-    s.textContent = ' — ' + artists(x);
-    li.appendChild(s);
+    const img = document.createElement('img');
+    const div = document.createElement('div');
+    const b = document.createElement('b');
+    const small = document.createElement('small');
+    img.src = image(x, 2);
+    b.textContent = x.name;
+    small.textContent = artists(x);
+    div.appendChild(b); div.appendChild(small);
+    li.appendChild(img); li.appendChild(div);
     ul.appendChild(li);
   });
 }
