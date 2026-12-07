@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sonando ahora</title>
+<title>QBendicion Coffee · Sonando ahora</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
@@ -41,8 +41,8 @@
   #tv { display: none; position: relative; height: 100vh; padding: 4vh 4vw; grid-template-columns: 60% 1fr; gap: 3vw; }
   #left { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; }
   #right { display: flex; flex-direction: column; justify-content: center; gap: 4vh; min-width: 0; }
-  #brand { align-self: center; padding: 1.4vh 3vh; border-radius: 99px; animation: fadeDown 1s var(--ease) both; }
-  #logo { height: 8vh; display: block; }
+  #brand { align-self: center; animation: fadeDown 1s var(--ease) both; }
+  #logo { height: 30vh; display: block; filter: drop-shadow(0 1.5vh 4vh rgba(0,0,0,.45)); }
 
   #art { position: relative; flex: none; width: 68vh; height: 68vh; border-radius: 3vh; }
   #art::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
@@ -130,7 +130,7 @@
     </section>
   </div>
   <div id="right">
-    <div id="brand" class="glass"><img id="logo" src="logo.png" alt=""></div>
+    <div id="brand"><img id="logo" src="logo.png" alt="QBendicion Coffee"></div>
     <section id="queue" class="glass">
       <h2>A CONTINUACIÓN</h2>
       <ol id="next"></ol>
