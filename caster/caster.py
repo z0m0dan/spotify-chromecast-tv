@@ -16,6 +16,9 @@ from pychromecast.controllers.dashcast import DashCastController
 
 CHROMECAST_IP = os.environ["CHROMECAST_IP"]
 PAGE_URL = os.environ["PAGE_URL"]  # p. ej. https://chromecast.qbendicioncoffe.com/
+# Cambia en cada arranque del caster: reiniciarlo obliga a la TV a bajar la página nueva.
+# Los tokens van en el #, así que renovarlos no recarga la página.
+PAGE = PAGE_URL + ("&" if "?" in PAGE_URL else "?") + "v=" + str(int(time.time()))
 CLIENT_ID = os.environ["SPOTIFY_CLIENT_ID"]
 SEED = os.environ["SPOTIFY_REFRESH_TOKEN"]
 STATE = "/data/token.json"
@@ -82,7 +85,7 @@ def main():
                 free = app in (None, pychromecast.IDLE_APP_ID)
                 ours = app == dash.supporting_app_id
                 if free or (ours and shown != token):
-                    dash.load_url(PAGE_URL + "#at=" + token)
+                    dash.load_url(PAGE + "#at=" + token)
                     shown = token
                     print("Página enviada a la TV", flush=True)
                 time.sleep(CHECK_SECONDS)
