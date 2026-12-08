@@ -87,7 +87,6 @@
   @keyframes rise { from { opacity: 0; transform: translateY(2.5vh); } }
   @keyframes fadeDown { from { opacity: 0; transform: translateY(-2vh); } }
 
-  #err { position: fixed; bottom: 2vh; right: 3vw; font-size: 1.6vh; opacity: .45; }
 
   /* ponytail: ?lite en PAGE_URL apaga blur y animaciones si el Chromecast va lento */
   .lite .glass { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(40,36,42,.85); }
@@ -136,7 +135,6 @@
       <ol id="next"></ol>
     </section>
   </div>
-  <div id="err"></div>
 </div>
 
 <script src="config.js"></script>
@@ -202,11 +200,16 @@ async function poll() {
   let wait = POLL_MS;
   try {
     const r = await fetch('https://api.spotify.com/v1/me/player/queue', { headers: { Authorization: 'Bearer ' + accessToken() } });
-    if (r.status === 429) wait = (Number(r.headers.get('Retry-After')) || 30) * 1000;
-    else if (r.ok) { render(await r.json()); $('err').textContent = ''; }
-    else $('err').textContent = 'Spotify respondió ' + r.status + ', esperando token nuevo del servidor';
+    if (r.status === 429) {
+      // ponytail: tope de 5 min; si Spotify sigue limitando, el siguiente 429 trae otro Retry-After
+      const s = Math.min(Number(r.headers.get('Retry-After')) || 30, 300);
+      wait = s * 1000;
+      console.warn('Spotify 429, reintento en', s, 's');
+    }
+    else if (r.ok) { render(await r.json()); }
+    else console.warn('Spotify respondió', r.status);
   } catch (e) {
-    $('err').textContent = 'Sin conexión con Spotify (' + e.message + ')';
+    console.warn('Sin conexión con Spotify', e);
   }
   setTimeout(poll, wait);
 }
