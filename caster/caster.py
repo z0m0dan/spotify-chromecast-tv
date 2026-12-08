@@ -84,6 +84,12 @@ def main():
                 app = cast.app_id
                 free = app in (None, pychromecast.IDLE_APP_ID)
                 ours = app == dash.supporting_app_id
+                if ours and shown is None:
+                    # Una sesión DashCast que no abrimos nosotros (p. ej. catt cast_site, que usa force)
+                    # ya no escucha mensajes: se cierra y la volvemos a abrir.
+                    cast.quit_app()
+                    time.sleep(5)
+                    continue
                 if free or (ours and shown != token):
                     dash.load_url(PAGE + "#at=" + token)
                     shown = token
