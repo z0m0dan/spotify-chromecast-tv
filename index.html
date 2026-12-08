@@ -202,7 +202,12 @@ async function poll() {
   let wait = POLL_MS;
   try {
     const r = await fetch('https://api.spotify.com/v1/me/player/queue', { headers: { Authorization: 'Bearer ' + accessToken() } });
-    if (r.status === 429) wait = (Number(r.headers.get('Retry-After')) || 30) * 1000;
+    if (r.status === 429) {
+      // ponytail: tope de 5 min; si Spotify sigue limitando, el siguiente 429 trae otro Retry-After
+      const s = Math.min(Number(r.headers.get('Retry-After')) || 30, 300);
+      wait = s * 1000;
+      $('err').textContent = 'Spotify pidió esperar (límite de peticiones), reintento en ' + s + ' s';
+    }
     else if (r.ok) { render(await r.json()); $('err').textContent = ''; }
     else $('err').textContent = 'Spotify respondió ' + r.status + ', esperando token nuevo del servidor';
   } catch (e) {
