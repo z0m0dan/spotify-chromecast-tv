@@ -39,8 +39,13 @@ En una Pi la página guarda su propio refresh token y lo renueva sola, así que 
 2. Al final de `~/.bash_profile`:
    ```bash
    if [ "$(tty)" = /dev/tty1 ]; then
+     # Tras un corte de luz, que Chromium no ofrezca "restaurar páginas"
+     sed -i 's/"exited_cleanly":false/"exited_cleanly":true/; s/"exit_type":"[^"]*"/"exit_type":"Normal"/' \
+       ~/.config/chromium/Default/Preferences 2>/dev/null
      exec cage -- chromium --kiosk --noerrdialogs --disable-infobars --no-first-run \
-       --password-store=basic "https://chromecast.qbendicioncoffe.com/?pi#rt=$(cat ~/spotify-rt 2>/dev/null)"
+       --password-store=basic --lang=es --disable-features=Translate --hide-crash-restore-bubble \
+       --disable-pinch --overscroll-history-navigation=0 \
+       "https://chromecast.qbendicioncoffe.com/?pi#rt=$(cat ~/spotify-rt 2>/dev/null)"
    fi
    ```
 3. En otra PC abre `https://chromecast.qbendicioncoffe.com/`, pulsa **Conectar Spotify** con la cuenta del negocio y copia el valor que aparece. Luego:
