@@ -29,9 +29,9 @@ Son dos servicios en Dokploy, los dos desde este repo:
 
 ## Raspberry Pi (sin caster)
 
-En una Pi la página guarda su propio refresh token y lo renueva sola, así que no necesita el servicio caster.
+En una Pi la página guarda su propio refresh token y lo renueva sola, así que no necesita el servicio caster. Todo se configura por SSH desde otra PC; la Pi no necesita teclado.
 
-1. Raspberry Pi OS Lite (64-bit). Luego:
+1. Graba **Raspberry Pi OS Lite (64-bit)** con Raspberry Pi Imager (activa SSH y el Wi-Fi ahí). Por SSH:
    ```bash
    sudo apt update && sudo apt install -y cage chromium   # en versiones viejas: chromium-browser
    sudo raspi-config nonint do_boot_behaviour B2          # login automático en consola
@@ -40,9 +40,15 @@ En una Pi la página guarda su propio refresh token y lo renueva sola, así que 
    ```bash
    if [ "$(tty)" = /dev/tty1 ]; then
      exec cage -- chromium --kiosk --noerrdialogs --disable-infobars --no-first-run \
-       --password-store=basic https://chromecast.qbendicioncoffe.com/?pi
+       --password-store=basic "https://chromecast.qbendicioncoffe.com/?pi#rt=$(cat ~/spotify-rt 2>/dev/null)"
    fi
    ```
-3. `sudo reboot`. La primera vez aparece **Conectar Spotify**: con un teclado/mouse conectado a la Pi, inicia sesión con la cuenta del negocio. Desde ahí arranca sola en cada reinicio.
+3. En otra PC abre `https://chromecast.qbendicioncoffe.com/`, pulsa **Conectar Spotify** con la cuenta del negocio y copia el valor que aparece. Luego:
+   ```bash
+   ssh usuario@raspberrypi.local
+   echo 'VALOR_COPIADO' > ~/spotify-rt && chmod 600 ~/spotify-rt && sudo reboot
+   ```
 
-No uses `--incognito`: el token se guarda en el perfil de Chromium. Si Spotify revoca el token, la pantalla vuelve a mostrar **Conectar Spotify**.
+El token va después del `#`, así que nunca sale de la Pi. Solo se usa cuando cambia; si Spotify lo renueva, la página guarda el nuevo. No uses `--incognito`: el token vive en el perfil de Chromium. Si Spotify lo revoca, la pantalla lo indica: repite el paso 3.
+
+También se puede conectar con teclado en la propia Pi abriendo `/?pi` (sin `#rt=`) y pulsando **Conectar Spotify**.

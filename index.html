@@ -112,7 +112,7 @@
   <p id="status">Conecta la cuenta de Spotify que suena en el celular del negocio.</p>
   <button id="login">Conectar Spotify</button>
   <div id="done" hidden>
-    <p>Listo. Copia este valor en la variable <b>SPOTIFY_REFRESH_TOKEN</b> del servicio <b>caster</b> en Dokploy y vuelve a desplegarlo:</p>
+    <p>Listo. Copia este valor en la variable <b>SPOTIFY_REFRESH_TOKEN</b> del servicio <b>caster</b> en Dokploy y vuelve a desplegarlo, o en el archivo <b>~/spotify-rt</b> de la Raspberry Pi (ver README):</p>
     <textarea id="cmd" rows="5" readonly onclick="this.select()"></textarea>
     <p>Es como una contraseña: no lo compartas.</p>
   </div>
@@ -302,9 +302,17 @@ function showQueue(next) {
 // ---------- Arranque ----------
 const code = new URLSearchParams(location.search).get('code');
 $('login').onclick = login;
+// Raspberry Pi sin teclado: el refresh token llega en la URL (#rt=), puesto por SSH desde otra PC.
+// Solo se adopta si cambió; si no, se usa el guardado (Spotify puede haberlo rotado).
+const seed = new URLSearchParams(location.hash.slice(1)).get('rt');
+if (seed) {
+  if (seed !== localStorage.getItem('seed')) { localStorage.setItem('seed', seed); localStorage.setItem('rt', seed); }
+  history.replaceState(null, '', location.pathname + location.search);
+}
 if (accessToken() || localStorage.getItem('rt')) startTv();
 else {
   $('setup').style.display = 'block';
+  if (location.search.indexOf('pi') >= 0 && !code) $('status').textContent = 'Spotify pide volver a conectar: desde otra PC abre esta página, pulsa Conectar Spotify y guarda el valor en ~/spotify-rt de la Raspberry (ver README).';
   if (code) finishLogin(code).catch(function (e) { $('status').textContent = 'Error: ' + e.message; });
 }
 </script>
