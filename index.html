@@ -89,6 +89,43 @@
   @keyframes fadeDown { from { opacity: 0; transform: translateY(-2vh); } }
 
 
+  /* ---------- Karaoke: letra a la izquierda, canción actual y la siguiente a la derecha ---------- */
+  #lyrics { display: none; position: relative; width: 100%; height: 88vh; overflow: hidden;
+            -webkit-mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent);
+            mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent); }
+  #lines { list-style: none; transition: transform .7s var(--ease); will-change: transform; }
+  #lines li { font: 700 4.8vh/1.25 'Plus Jakarta Sans', Inter, sans-serif; letter-spacing: -.01em; padding: 1.3vh 0;
+              opacity: .3; transform-origin: left center; transition: opacity .5s, transform .5s var(--ease); }
+  #lines li.past { opacity: .5; }
+  /* La línea que suena se va llenando de color mientras se canta (--p de 0 a 1) */
+  #lines li.on { opacity: 1; transform: scale(1.05); color: transparent; -webkit-background-clip: text; background-clip: text;
+                 background-image: linear-gradient(90deg, var(--amber) calc(var(--p, 0) * 100%), #fff calc(var(--p, 0) * 100%));
+                 filter: drop-shadow(0 .3vh 1.5vh rgba(0,0,0,.5)); }
+  #mini { display: none; align-items: center; gap: 2.4vh; padding: 2vh; border-radius: 3vh; min-width: 0; }
+  #mini img { width: 13vh; height: 13vh; border-radius: 1.6vh; object-fit: cover; flex: none; }
+  #mini div { min-width: 0; }
+  #mini .label { font-size: 1.5vh; }
+  #mini b { display: block; font: 700 3vh/1.15 'Plus Jakarta Sans', Inter, sans-serif; margin-top: .8vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #mini small { display: block; font-size: 2.1vh; opacity: .7; margin-top: .4vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .has-lyrics #art, .has-lyrics #now { display: none; }
+  .has-lyrics #lyrics { display: block; }
+  .has-lyrics #mini { display: flex; }
+  .has-lyrics #logo { height: 22vh; }
+
+  /* ---------- Pantallas del panel (menú, promociones) encima de todo ---------- */
+  #slide { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center;
+           gap: 3vh; padding: 4vh; background: rgba(21,19,22,.7); backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px); opacity: 0; visibility: hidden; transition: opacity .9s ease, visibility .9s; }
+  #slide.on { opacity: 1; visibility: visible; }
+  #slidebg { position: absolute; inset: -10%; background: center / cover no-repeat; filter: blur(50px) saturate(1.3) brightness(.45); }
+  #slideimg { position: relative; max-width: 92vw; max-height: 92vh; object-fit: contain; border-radius: 2vh; box-shadow: 0 4vh 10vh rgba(0,0,0,.55); }
+  #slide.with-card #slideimg { max-height: 66vh; }
+  #slidelogo { position: relative; height: 24vh; filter: drop-shadow(0 1.5vh 4vh rgba(0,0,0,.45)); }
+  #slidecard { position: relative; max-width: 80vw; padding: 4vh 6vh; border-radius: 3vh; text-align: center; }
+  #slidetitle { font-size: 7vh; line-height: 1.1; letter-spacing: -.02em; }
+  #slidetext { font-size: 3.4vh; line-height: 1.4; opacity: .85; margin-top: 1.6vh; white-space: pre-line; }
+  #slidetitle:empty, #slidetext:empty { display: none; }
+  #slide.on #slideimg, #slide.on #slidecard, #slide.on #slidelogo { animation: rise .9s var(--ease) both; }
+
   /* ponytail: ?lite en PAGE_URL apaga blur y animaciones si el Chromecast va lento */
   .lite .glass { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(40,36,42,.85); }
   .lite .blob, .lite .eq i { animation: none; }
@@ -121,6 +158,7 @@
 
 <div id="tv">
   <div id="left">
+    <div id="lyrics"><ol id="lines"></ol></div>
     <div id="art"><img id="cover" alt=""></div>
     <section id="now">
       <div class="label"><span class="eq"><i></i><i></i><i></i><i></i></span>Sonando ahora</div>
@@ -131,17 +169,31 @@
   </div>
   <div id="right">
     <div id="brand"><img id="logo" src="logo.png" alt="QBendicion Coffee"></div>
+    <section id="mini" class="glass">
+      <img id="minicover" alt="">
+      <div>
+        <div class="label"><span class="eq"><i></i><i></i><i></i><i></i></span>Sonando ahora</div>
+        <b id="minititle"></b><small id="miniartist"></small>
+      </div>
+    </section>
     <section id="queue" class="glass">
-      <h2>A CONTINUACIÓN</h2>
+      <h2 id="queuehead">A CONTINUACIÓN</h2>
       <ol id="next"></ol>
     </section>
   </div>
 </div>
 
+<div id="slide">
+  <div id="slidebg"></div>
+  <img id="slidelogo" src="logo.png" alt="">
+  <img id="slideimg" alt="">
+  <section id="slidecard" class="glass"><h1 id="slidetitle"></h1><p id="slidetext"></p></section>
+</div>
+
 <script src="config.js"></script>
 <script>
 const CLIENT_ID = window.SPOTIFY_CLIENT_ID || ''; // variable de entorno SPOTIFY_CLIENT_ID (ver default.conf.template)
-const NEXT_COUNT = 3;    // canciones en "A continuación"
+const CONFIG_MS = 20000; // cada cuánto lee la configuración del panel
 const POLL_MS = 5000;    // cada cuánto pregunta a Spotify
 
 const REDIRECT = location.origin + location.pathname;
@@ -215,6 +267,10 @@ function startTv() {
   if (location.search.indexOf('lite') >= 0) document.body.classList.add('lite');
   $('tv').style.display = 'grid';
   $('logo').onerror = function () { $('brand').style.display = 'none'; };
+  loadConfig();
+  setInterval(loadConfig, CONFIG_MS);
+  setInterval(scheduleSlides, 1000);
+  setInterval(tickLyrics, 100);
   poll();
 }
 
@@ -222,14 +278,27 @@ async function poll() {
   let wait = POLL_MS;
   try {
     if (localStorage.getItem('rt') && Date.now() > piExpires) await piRefresh();
-    const r = await fetch('https://api.spotify.com/v1/me/player/queue', { headers: { Authorization: 'Bearer ' + accessToken() } });
+    const auth = { headers: { Authorization: 'Bearer ' + accessToken() } };
+    const r = await fetch('https://api.spotify.com/v1/me/player/queue', auth);
     if (r.status === 429) {
       // ponytail: tope de 5 min; si Spotify sigue limitando, el siguiente 429 trae otro Retry-After
       const s = Math.min(Number(r.headers.get('Retry-After')) || 30, 300);
       wait = s * 1000;
       console.warn('Spotify 429, reintento en', s, 's');
     }
-    else if (r.ok) { render(await r.json()); }
+    else if (r.ok) {
+      const q = await r.json();
+      // Karaoke: la posición exacta en la canción sale de currently-playing
+      if (karaoke()) {
+        const c = await fetch('https://api.spotify.com/v1/me/player/currently-playing', auth);
+        if (c.status === 200) {
+          const cp = await c.json();
+          if (cp.item) q.currently_playing = cp.item;
+          progress = { ms: cp.progress_ms || 0, at: Date.now(), playing: cp.is_playing, uri: key(cp.item) };
+        }
+      }
+      render(q);
+    }
     else { console.warn('Spotify respondió', r.status); if (r.status === 401) piExpires = 0; }
   } catch (e) {
     console.warn('Sin conexión con Spotify', e);
@@ -254,7 +323,7 @@ function render(q) {
   const t = q.currently_playing;
   if (key(t) !== lastTrack) { lastTrack = key(t); showTrack(t); }
 
-  const next = (q.queue || []).slice(0, NEXT_COUNT);
+  const next = (q.queue || []).slice(0, karaoke() ? 1 : 3); // karaoke: solo la siguiente
   const qk = next.map(key).join('|');
   if (qk !== lastQueue) { lastQueue = qk; showQueue(next); }
 }
@@ -275,6 +344,11 @@ function showTrack(t) {
     $('bg' + (1 - bgFront)).classList.remove('on');
   }
 
+  $('minicover').src = t ? image(t, 1) : '';
+  $('minititle').textContent = t ? t.name : '';
+  $('miniartist').textContent = t ? artists(t) : '';
+  if (karaoke()) loadLyrics(t);
+
   // Reinicia las animaciones de entrada
   const tv = $('tv');
   tv.classList.remove('enter');
@@ -286,6 +360,7 @@ function showQueue(next) {
   const ul = $('next');
   ul.textContent = '';
   $('queue').style.display = next.length ? '' : 'none';
+  $('queuehead').textContent = karaoke() ? 'SIGUIENTE' : 'A CONTINUACIÓN';
   next.forEach(function (x) {
     const li = document.createElement('li');
     const img = document.createElement('img');
@@ -299,6 +374,163 @@ function showQueue(next) {
     li.appendChild(img); li.appendChild(div);
     ul.appendChild(li);
   });
+}
+
+// ---------- Configuración del panel (/admin) ----------
+let cfg = { mode: 'normal', lyrics_offset_ms: 0, screens: [], force: null };
+let seenForce;
+function karaoke() { return cfg.mode === 'karaoke'; }
+
+async function loadConfig() {
+  try {
+    const r = await fetch('/api/config', { cache: 'no-store' });
+    if (!r.ok) return;
+    const c = await r.json();
+    const modeChanged = c.mode !== cfg.mode;
+    cfg = c;
+    if (modeChanged) {
+      document.body.classList.toggle('karaoke', karaoke());
+      if (!karaoke()) setLyrics(null);
+      lastTrack = lastQueue = null; // vuelve a dibujar con el modo nuevo en la siguiente consulta
+    }
+    // "Mostrar ahora" del panel: solo si es una orden nueva, no una vieja guardada
+    const f = c.force ? c.force.id + '@' + c.force.at : '';
+    if (seenForce !== undefined && f && f !== seenForce) {
+      const s = c.screens.filter(function (x) { return x.id === c.force.id; })[0];
+      if (s) showSlide(s);
+    }
+    seenForce = f;
+  } catch (e) {
+    console.warn('Sin configuración del panel', e);
+  }
+}
+
+// ---------- Pantallas: cada una aparece cada X minutos durante Y segundos ----------
+const lastShown = {};
+let slideOn = false, slideTimer;
+function scheduleSlides() {
+  if (slideOn) return;
+  const now = Date.now();
+  let due = null, late = 0;
+  cfg.screens.forEach(function (s) {
+    if (!s.enabled || !(s.image || s.title || s.text)) return;
+    if (!lastShown[s.id]) lastShown[s.id] = now; // la primera vez espera su intervalo completo
+    const over = now - lastShown[s.id] - s.every_min * 60000;
+    if (over >= 0 && over >= late) { due = s; late = over; }
+  });
+  if (due) showSlide(due);
+}
+
+function showSlide(s) {
+  slideOn = true;
+  const box = $('slide');
+  box.classList.toggle('with-card', !!(s.title || s.text));
+  $('slidetitle').textContent = s.title || '';
+  $('slidetext').textContent = s.text || '';
+  $('slidecard').style.display = s.title || s.text ? '' : 'none';
+  $('slidelogo').style.display = s.image ? 'none' : '';
+  $('slideimg').style.display = s.image ? '' : 'none';
+  $('slidebg').style.backgroundImage = s.image ? 'url("' + s.image + '")' : '';
+  function open() {
+    clearTimeout(slideTimer); // "Mostrar ahora" encima de otra pantalla: manda la nueva
+    box.classList.remove('on'); void box.offsetWidth; box.classList.add('on');
+    slideTimer = setTimeout(function () {
+      box.classList.remove('on');
+      lastShown[s.id] = Date.now();
+      setTimeout(function () { slideOn = false; }, 1000); // deja terminar el fundido
+    }, s.seconds * 1000);
+  }
+  if (!s.image) return open();
+  // Espera a que cargue la imagen para no mostrar una pantalla vacía
+  const img = $('slideimg');
+  img.onload = open;
+  img.onerror = function () { slideOn = false; lastShown[s.id] = Date.now(); };
+  img.src = s.image;
+}
+
+// ---------- Karaoke: letra sincronizada de LRCLIB (gratis, sin clave) ----------
+let progress = { ms: 0, at: 0, playing: false, uri: '' };
+let lyrics = null, lyricsFor = '', lyricIdx = -2;
+const lyricsCache = {};
+
+async function loadLyrics(t) {
+  const k = key(t);
+  lyricsFor = k;
+  setLyrics(null);
+  if (!t || !t.artists) return; // podcasts: sin letra
+  if (!(k in lyricsCache)) {
+    lyricsCache[k] = null;
+    try {
+      const base = 'https://lrclib.net/api/';
+      const q = { track_name: t.name, artist_name: t.artists[0].name };
+      let j = null;
+      let r = await fetch(base + 'get?' + new URLSearchParams(Object.assign({ album_name: t.album ? t.album.name : '', duration: Math.round(t.duration_ms / 1000) }, q)));
+      if (r.ok) j = await r.json();
+      if (!j || !j.syncedLyrics) { // sin coincidencia exacta: busca la primera con letra sincronizada
+        r = await fetch(base + 'search?' + new URLSearchParams(q));
+        const list = r.ok ? await r.json() : [];
+        j = list.filter(function (x) { return x.syncedLyrics && Math.abs(x.duration * 1000 - t.duration_ms) < 5000; })[0] || null;
+      }
+      lyricsCache[k] = j ? parseLrc(j.syncedLyrics) : null;
+    } catch (e) {
+      console.warn('Sin letra', e);
+      delete lyricsCache[k]; // reintenta en el próximo cambio
+    }
+  }
+  if (lyricsFor === k) setLyrics(lyricsCache[k]);
+}
+
+// "[01:23.45] texto" -> [{ t: 83450, text: 'texto' }], ordenado por tiempo
+function parseLrc(lrc) {
+  const out = [];
+  lrc.split('\n').forEach(function (line) {
+    const stamps = line.match(/\[\d+:\d+(?:\.\d+)?\]/g);
+    if (!stamps) return;
+    const text = line.replace(/\[[^\]]*\]/g, '').trim();
+    stamps.forEach(function (st) {
+      const m = st.match(/\[(\d+):(\d+(?:\.\d+)?)\]/);
+      out.push({ t: (Number(m[1]) * 60 + Number(m[2])) * 1000, text: text || '♪' });
+    });
+  });
+  out.sort(function (a, b) { return a.t - b.t; });
+  return out.length ? out : null;
+}
+
+function setLyrics(lines) {
+  lyrics = lines;
+  lyricIdx = -2;
+  const ol = $('lines');
+  ol.textContent = '';
+  document.body.classList.toggle('has-lyrics', !!lines);
+  if (!lines) return;
+  lines.forEach(function (l) {
+    const li = document.createElement('li');
+    li.textContent = l.text;
+    ol.appendChild(li);
+  });
+}
+
+function tickLyrics() {
+  if (!lyrics || progress.uri !== lyricsFor) return;
+  const pos = progress.ms + (progress.playing ? Date.now() - progress.at : 0) + (cfg.lyrics_offset_ms || 0);
+  let i = -1;
+  while (i + 1 < lyrics.length && lyrics[i + 1].t <= pos) i++;
+  const items = $('lines').children;
+  if (i !== lyricIdx) {
+    for (let n = 0; n < items.length; n++) {
+      items[n].classList.toggle('on', n === i);
+      items[n].classList.toggle('past', n < i);
+    }
+    // Centra la línea actual (o la primera, antes de que empiece a cantar)
+    const li = items[Math.max(i, 0)];
+    const h = $('lyrics').clientHeight;
+    $('lines').style.transform = 'translateY(' + (h / 2 - li.offsetTop - li.offsetHeight / 2) + 'px)';
+    lyricIdx = i;
+  }
+  if (i >= 0) {
+    const end = i + 1 < lyrics.length ? lyrics[i + 1].t : lyrics[i].t + 4000;
+    items[i].style.setProperty('--p', Math.min(1, (pos - lyrics[i].t) / Math.max(1, end - lyrics[i].t)).toFixed(3));
+  }
 }
 
 // ---------- Arranque ----------
