@@ -153,7 +153,7 @@ async function token(params) {
     body: new URLSearchParams(Object.assign({ client_id: CLIENT_ID }, params))
   });
   const j = await r.json();
-  if (!r.ok) throw new Error(j.error_description || j.error || r.status);
+  if (!r.ok) { const e = new Error(j.error_description || j.error || r.status); e.code = j.error; throw e; }
   return j;
 }
 
@@ -167,6 +167,7 @@ async function login() {
   if (!CLIENT_ID) { $('status').textContent = 'Falta la variable de entorno SPOTIFY_CLIENT_ID en el servidor.'; return; }
   const verifier = b64url(crypto.getRandomValues(new Uint8Array(64)));
   sessionStorage.setItem('verifier', verifier);
+  if (location.search.indexOf('pi') >= 0) sessionStorage.setItem('pi', '1'); // la pantalla guardará su propio token
   const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
   location = 'https://accounts.spotify.com/authorize?' + new URLSearchParams({
     client_id: CLIENT_ID, response_type: 'code', redirect_uri: REDIRECT,
@@ -178,6 +179,11 @@ async function login() {
 async function finishLogin(code) {
   history.replaceState(null, '', REDIRECT);
   const j = await token({ grant_type: 'authorization_code', code: code, redirect_uri: REDIRECT, code_verifier: sessionStorage.getItem('verifier') });
+  if (sessionStorage.getItem('pi')) {
+    localStorage.setItem('rt', j.refresh_token);
+    location.replace(REDIRECT + '?pi');
+    return;
+  }
   $('status').textContent = 'Cuenta conectada.';
   $('login').hidden = true;
   $('cmd').value = j.refresh_token;
@@ -187,7 +193,21 @@ async function finishLogin(code) {
 // ---------- TV: el caster del servidor pone un token de acceso fresco en #at= ----------
 let lastTrack, lastQueue, bgFront = 0;
 
-function accessToken() { return new URLSearchParams(location.hash.slice(1)).get('at'); }
+function accessToken() { return new URLSearchParams(location.hash.slice(1)).get('at') || piToken; }
+
+// ---------- Raspberry Pi (/?pi): la página guarda el refresh token y lo renueva sola ----------
+let piToken = '', piExpires = 0;
+async function piRefresh() {
+  try {
+    const j = await token({ grant_type: 'refresh_token', refresh_token: localStorage.getItem('rt') });
+    if (j.refresh_token) localStorage.setItem('rt', j.refresh_token); // Spotify puede rotarlo
+    piToken = j.access_token;
+    piExpires = Date.now() + (j.expires_in - 600) * 1000;
+  } catch (e) {
+    if (e.code === 'invalid_grant') { localStorage.removeItem('rt'); location.replace(REDIRECT + '?pi'); }
+    throw e; // sin red: poll() reintenta
+  }
+}
 
 function startTv() {
   if (location.search.indexOf('lite') >= 0) document.body.classList.add('lite');
@@ -199,6 +219,7 @@ function startTv() {
 async function poll() {
   let wait = POLL_MS;
   try {
+    if (localStorage.getItem('rt') && Date.now() > piExpires) await piRefresh();
     const r = await fetch('https://api.spotify.com/v1/me/player/queue', { headers: { Authorization: 'Bearer ' + accessToken() } });
     if (r.status === 429) {
       // ponytail: tope de 5 min; si Spotify sigue limitando, el siguiente 429 trae otro Retry-After
@@ -207,7 +228,7 @@ async function poll() {
       console.warn('Spotify 429, reintento en', s, 's');
     }
     else if (r.ok) { render(await r.json()); }
-    else console.warn('Spotify respondió', r.status);
+    else { console.warn('Spotify respondió', r.status); if (r.status === 401) piExpires = 0; }
   } catch (e) {
     console.warn('Sin conexión con Spotify', e);
   }
@@ -281,7 +302,7 @@ function showQueue(next) {
 // ---------- Arranque ----------
 const code = new URLSearchParams(location.search).get('code');
 $('login').onclick = login;
-if (accessToken()) startTv();
+if (accessToken() || localStorage.getItem('rt')) startTv();
 else {
   $('setup').style.display = 'block';
   if (code) finishLogin(code).catch(function (e) { $('status').textContent = 'Error: ' + e.message; });
