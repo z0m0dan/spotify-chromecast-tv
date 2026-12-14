@@ -36,8 +36,9 @@ En una Pi la página guarda su propio refresh token y lo renueva sola, así que 
    sudo apt update && sudo apt install -y cage chromium   # en versiones viejas: chromium-browser
    sudo raspi-config nonint do_boot_behaviour B2          # login automático en consola
    ```
-2. Al final de `~/.bash_profile`:
+2. En `~/.bash_profile`:
    ```bash
+   [ -f ~/.profile ] && . ~/.profile
    if [ "$(tty)" = /dev/tty1 ]; then
      # Tras un corte de luz, que Chromium no ofrezca "restaurar páginas"
      sed -i 's/"exited_cleanly":false/"exited_cleanly":true/; s/"exit_type":"[^"]*"/"exit_type":"Normal"/' \
@@ -55,17 +56,27 @@ En una Pi la página guarda su propio refresh token y lo renueva sola, así que 
    echo 'VALOR_COPIADO' > ~/spotify-rt && chmod 600 ~/spotify-rt && sudo reboot
    ```
 
-**Puntero invisible.** La página oculta el puntero, pero cage dibuja el suyo al arrancar si hay un mouse conectado. Para que nunca se vea, instala un cursor transparente (una sola vez):
+**Puntero invisible.** Chromium dibuja la flecha del tema Adwaita al arrancar, aunque no haya mouse (el `cursor: none` de la página solo aplica cuando el puntero se mueve). Para que nunca se vea, crea copias transparentes de los cursores de Adwaita en tu carpeta (una sola vez; no toca los del sistema):
 ```bash
-python3 -c '
+python3 - <<"FIN"
 import os, struct
-d = os.path.expanduser("~/.icons/default/cursors"); os.makedirs(d, exist_ok=True)
-img = struct.pack("<9I", 36, 0xfffd0002, 24, 1, 1, 1, 0, 0, 0) + b"\0" * 4
-data = b"Xcur" + struct.pack("<3I", 16, 0x10000, 1) + struct.pack("<3I", 0xfffd0002, 24, 28) + img
-for n in ["default", "left_ptr", "text", "pointer", "hand2", "xterm"]:
-    open(os.path.join(d, n), "wb").write(data)
-'
+src = "/usr/share/icons/Adwaita/cursors"
+for theme in ["Adwaita", "default"]:
+    dst = os.path.expanduser("~/.icons/%s/cursors" % theme); os.makedirs(dst, exist_ok=True)
+    for name in os.listdir(src):
+        d = bytearray(open(os.path.join(src, name), "rb").read())
+        if d[:4] != b"Xcur": continue
+        hdr, ver, ntoc = struct.unpack_from("<3I", d, 4)
+        for i in range(ntoc):
+            typ, sub, pos = struct.unpack_from("<3I", d, hdr + i * 12)
+            if typ == 0xfffd0002:
+                w, h = struct.unpack_from("<2I", d, pos + 16)
+                d[pos + 36:pos + 36 + w * h * 4] = bytes(w * h * 4)  # píxeles transparentes
+        open(os.path.join(dst, name), "wb").write(d)
+FIN
 ```
+
+**Ojo:** el bloque del kiosko va en `~/.bash_profile`, no en `~/.bashrc`. Si `~/.bash_profile` existe, bash ya no lee `.profile` ni `.bashrc` al iniciar sesión; por eso empieza cargando `~/.profile`.
 
 El token va después del `#`, así que nunca sale de la Pi. Solo se usa cuando cambia; si Spotify lo renueva, la página guarda el nuevo. No uses `--incognito`: el token vive en el perfil de Chromium. Si Spotify lo revoca, la pantalla lo indica: repite el paso 3.
 
