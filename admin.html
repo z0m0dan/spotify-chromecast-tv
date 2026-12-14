@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="es" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Panel de pantallas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #151316; --panel: #201d22; --field: #2a262d; --text: #f3eef1; --muted: #a59ea8;
+    --edge: rgba(255,255,255,.1); --amber: #f59e0b; --amber-ink: #2a1700; --red: #f87171; --green: #4ade80;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font: 15px/1.5 Inter, system-ui, sans-serif; min-height: 100vh; padding-bottom: 96px; }
+  h1, h2 { font-family: 'Plus Jakarta Sans', Inter, sans-serif; letter-spacing: -.01em; }
+  main { max-width: 880px; margin: 0 auto; padding: 24px 16px; }
+  header { display: flex; align-items: center; gap: 14px; margin-bottom: 24px; }
+  header img { height: 52px; }
+  header h1 { font-size: 22px; }
+  header p { color: var(--muted); font-size: 13px; }
+  section { background: var(--panel); border: 1px solid var(--edge); border-radius: 18px; padding: 20px; margin-bottom: 18px; }
+  section > h2 { font-size: 17px; margin-bottom: 4px; }
+  .hint { color: var(--muted); font-size: 13px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
+  input[type=text], input[type=password], input[type=number], textarea {
+    width: 100%; font: inherit; color: var(--text); background: var(--field); border: 1px solid var(--edge);
+    border-radius: 10px; padding: 10px 12px; }
+  textarea { min-height: 84px; resize: vertical; }
+  input:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+  button { font: 600 14px Inter, sans-serif; border: 0; border-radius: 99px; padding: 10px 18px; cursor: pointer;
+           background: var(--field); color: var(--text); border: 1px solid var(--edge); }
+  button.primary { background: var(--amber); color: var(--amber-ink); border-color: transparent; }
+  button.danger { color: var(--red); }
+  button:disabled { opacity: .5; cursor: default; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  /* Modo de la TV */
+  .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+  .mode { text-align: left; border-radius: 14px; padding: 14px; background: var(--field); }
+  .mode b { display: block; font-size: 15px; }
+  .mode span { color: var(--muted); font-size: 13px; font-weight: 400; }
+  .mode[aria-pressed=true] { border-color: var(--amber); box-shadow: inset 0 0 0 1px var(--amber); }
+
+  /* Pantallas */
+  .screen { border: 1px solid var(--edge); border-radius: 14px; padding: 16px; margin-top: 14px; background: rgba(255,255,255,.02); }
+  .screen.off { opacity: .6; }
+  .screen-head { display: flex; gap: 12px; align-items: center; }
+  .screen-head input[type=text] { font-weight: 600; }
+  .switch { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text); white-space: nowrap; cursor: pointer; }
+  .switch input { width: 18px; height: 18px; accent-color: var(--amber); }
+  .media { display: flex; gap: 14px; align-items: center; margin-top: 12px; }
+  .thumb { width: 160px; height: 90px; border-radius: 10px; background: var(--field) center / contain no-repeat; border: 1px dashed var(--edge);
+           display: grid; place-items: center; color: var(--muted); font-size: 12px; flex: none; }
+  .thumb.has { border-style: solid; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; margin-top: 14px; }
+  .empty { color: var(--muted); text-align: center; padding: 24px 0 8px; }
+
+  /* Barra de guardar */
+  #bar { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(21,19,22,.92); backdrop-filter: blur(12px);
+         border-top: 1px solid var(--edge); padding: 12px 16px; }
+  #bar .row { max-width: 880px; margin: 0 auto; justify-content: space-between; }
+  #msg { font-size: 13px; color: var(--muted); }
+  #msg.err { color: var(--red); }
+  #msg.ok { color: var(--green); }
+  #login { max-width: 420px; margin: 12vh auto 0; }
+  [hidden] { display: none !important; }
+  @media (max-width: 560px) {
+    .modes, .grid2 { grid-template-columns: 1fr; }
+    .media { flex-direction: column; align-items: stretch; }
+    .thumb { width: 100%; height: 160px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="logo.png" alt="">
+    <div><h1>Panel de pantallas</h1><p>Lo que guardes aquí aparece en la TV en menos de 30 segundos.</p></div>
+  </header>
+
+  <section id="login">
+    <h2>Entrar</h2>
+    <p class="hint">La contraseña es la variable <b>ADMIN_PASSWORD</b> del servicio web en Dokploy.</p>
+    <form id="loginform">
+      <label for="pw">Contraseña</label>
+      <input id="pw" type="password" autocomplete="current-password" required>
+      <div class="row" style="margin-top:14px"><button class="primary">Entrar</button><span id="loginmsg" class="hint"></span></div>
+    </form>
+  </section>
+
+  <div id="app" hidden>
+    <section>
+      <h2>Modo de la TV</h2>
+      <p class="hint">Lo que se ve mientras suena la música.</p>
+      <div class="modes">
+        <button class="mode" data-mode="normal" aria-pressed="false"><b>Normal</b><span>Carátula grande y las 3 canciones siguientes.</span></button>
+        <button class="mode" data-mode="karaoke" aria-pressed="false"><b>Karaoke</b><span>La letra marcando dónde va la canción, y solo la siguiente.</span></button>
+      </div>
+      <div id="offsetbox">
+        <label for="offset">Ajuste de la letra (milisegundos)</label>
+        <input id="offset" type="number" step="100" min="-5000" max="5000">
+        <p class="hint">Si la letra va atrasada respecto a la música, súbelo (p. ej. 500). Si va adelantada, bájalo (p. ej. -500).</p>
+      </div>
+    </section>
+
+    <section>
+      <div class="row" style="justify-content:space-between">
+        <div><h2>Pantallas</h2><p class="hint">Menú, promociones o avisos que aparecen encima de la música cada cierto tiempo.</p></div>
+        <button id="add">+ Agregar pantalla</button>
+      </div>
+      <div id="screens"></div>
+    </section>
+  </div>
+</main>
+
+<div id="bar" hidden>
+  <div class="row"><span id="msg" role="status"></span><button id="save" class="primary">Guardar cambios</button></div>
+</div>
+
+<script>
+const $ = function (id) { return document.getElementById(id); };
+let cfg = null, pw = '', dirty = false;
+
+function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function stored(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+
+function say(text, kind) { $('msg').textContent = text; $('msg').className = kind || ''; }
+function changed() { dirty = true; say('Cambios sin guardar'); }
+
+async function api(method, path, body, type) {
+  const r = await fetch(path, { method: method, body: body,
+    headers: Object.assign({ Authorization: 'Bearer ' + pw }, type ? { 'Content-Type': type } : {}) });
+  const j = await r.json().catch(function () { return {}; });
+  if (!r.ok) throw new Error(j.error || 'Error ' + r.status);
+  return j;
+}
+
+// ---------- Entrar ----------
+async function enter(password) {
+  pw = password;
+  try {
+    await api('GET', '/api/auth');
+  } catch (e) {
+    $('loginmsg').textContent = e.message;
+    return;
+  }
+  store('pw', pw); // ponytail: comodidad en la PC del dueño; "Salir" no existe, se borra con los datos del sitio
+  cfg = await (await fetch('/api/config', { cache: 'no-store' })).json();
+  $('login').hidden = true;
+  $('app').hidden = $('bar').hidden = false;
+  renderMode();
+  renderScreens();
+  say('Todo guardado', 'ok');
+}
+$('loginform').onsubmit = function (e) { e.preventDefault(); enter($('pw').value); };
+
+// ---------- Modo ----------
+function renderMode() {
+  document.querySelectorAll('.mode').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.mode === cfg.mode)); });
+  $('offsetbox').hidden = cfg.mode !== 'karaoke';
+  $('offset').value = cfg.lyrics_offset_ms || 0;
+}
+document.querySelectorAll('.mode').forEach(function (b) {
+  b.onclick = function () { cfg.mode = b.dataset.mode; renderMode(); changed(); };
+});
+$('offset').oninput = function () { cfg.lyrics_offset_ms = Number(this.value) || 0; changed(); };
+
+// ---------- Pantallas ----------
+function el(tag, attrs, kids) {
+  const e = document.createElement(tag);
+  Object.keys(attrs || {}).forEach(function (k) { if (k in e) e[k] = attrs[k]; else e.setAttribute(k, attrs[k]); });
+  (kids || []).forEach(function (c) { e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+  return e;
+}
+
+function field(s, key, labelText, type, extra) {
+  const id = key + '-' + s.id;
+  const input = el(type === 'textarea' ? 'textarea' : 'input', Object.assign({ id: id, value: s[key] }, type === 'textarea' ? {} : { type: type }, extra || {}));
+  input.oninput = function () { s[key] = type === 'number' ? Number(input.value) : input.value; changed(); };
+  return el('div', {}, [el('label', { htmlFor: id }, [labelText]), input]);
+}
+
+function renderScreens() {
+  const box = $('screens');
+  box.textContent = '';
+  if (!cfg.screens.length) box.appendChild(el('p', { className: 'empty' }, ['Aún no hay pantallas. Agrega el menú o una promoción.']));
+  cfg.screens.forEach(function (s, i) {
+    const name = el('input', { type: 'text', value: s.name, placeholder: 'Nombre (solo para ti), p. ej. Menú', 'aria-label': 'Nombre de la pantalla' });
+    name.oninput = function () { s.name = name.value; changed(); };
+    const on = el('input', { type: 'checkbox', checked: s.enabled });
+    const card = el('div', { className: 'screen' + (s.enabled ? '' : ' off') });
+    on.onchange = function () { s.enabled = on.checked; card.classList.toggle('off', !on.checked); changed(); };
+
+    const thumb = el('div', { className: 'thumb' + (s.image ? ' has' : '') }, [s.image ? '' : 'Sin imagen']);
+    if (s.image) thumb.style.backgroundImage = 'url("' + s.image + '")';
+    const file = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', hidden: true });
+    const pick = el('button', { type: 'button' }, [s.image ? 'Cambiar imagen' : 'Subir imagen']);
+    pick.onclick = function () { file.click(); };
+    const drop = el('button', { type: 'button', className: 'danger', hidden: !s.image }, ['Quitar imagen']);
+    drop.onclick = function () { s.image = ''; renderScreens(); changed(); };
+    file.onchange = async function () {
+      const f = file.files[0];
+      if (!f) return;
+      pick.disabled = true; say('Subiendo imagen…');
+      try {
+        s.image = (await api('POST', '/api/media', f, f.type)).url;
+        renderScreens(); changed();
+      } catch (e) { say(e.message, 'err'); pick.disabled = false; }
+    };
+
+    const show = el('button', { type: 'button' }, ['Mostrar ahora en la TV']);
+    show.onclick = function () { cfg.force = { id: s.id, at: Date.now() }; save('Guardado. Aparece en la TV en menos de 30 s.'); };
+    const del = el('button', { type: 'button', className: 'danger' }, ['Eliminar']);
+    del.onclick = function () {
+      if (!confirm('¿Eliminar la pantalla "' + (s.name || 'sin nombre') + '"?')) return;
+      cfg.screens.splice(i, 1); renderScreens(); changed();
+    };
+
+    [
+      el('div', { className: 'screen-head' }, [name, el('label', { className: 'switch' }, [on, 'Activa'])]),
+      el('div', { className: 'media' }, [thumb, el('div', {}, [
+        el('p', { className: 'hint' }, ['Imagen del menú o la promo (PNG, JPG o WEBP, horizontal 16:9 se ve mejor). Opcional si pones texto.']),
+        el('div', { className: 'row', style: 'margin-top:8px' }, [pick, drop, file])
+      ])]),
+      field(s, 'title', 'Título (opcional)', 'text', { placeholder: 'p. ej. 2x1 en frappés' }),
+      field(s, 'text', 'Texto (opcional)', 'textarea', { placeholder: 'p. ej. De lunes a jueves de 4 a 7 pm' }),
+      el('div', { className: 'grid2' }, [
+        field(s, 'every_min', 'Aparece cada (minutos)', 'number', { min: 1, max: 1440, step: 1 }),
+        field(s, 'seconds', 'Se queda en pantalla (segundos)', 'number', { min: 3, max: 600, step: 1 })
+      ]),
+      el('div', { className: 'actions' }, [del, show])
+    ].forEach(function (c) { card.appendChild(c); });
+    box.appendChild(card);
+  });
+}
+
+$('add').onclick = function () {
+  cfg.screens.push({ id: Math.random().toString(36).slice(2, 10), name: '', enabled: true, image: '', title: '', text: '', every_min: 10, seconds: 15 });
+  renderScreens(); changed();
+};
+
+// ---------- Guardar ----------
+async function save(okText) {
+  $('save').disabled = true; say('Guardando…');
+  try {
+    cfg = await api('PUT', '/api/config', JSON.stringify(cfg), 'application/json');
+    dirty = false;
+    renderMode(); renderScreens();
+    say(okText || 'Guardado. La TV lo toma en menos de 30 s.', 'ok');
+  } catch (e) {
+    say(e.message, 'err');
+  }
+  $('save').disabled = false;
+}
+$('save').onclick = function () { save(); };
+window.onbeforeunload = function () { return dirty ? true : undefined; };
+
+if (stored('pw')) enter(stored('pw'));
+</script>
+</body>
+</html>

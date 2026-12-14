@@ -1,4 +1,6 @@
-FROM nginx:1.27-alpine
-COPY default.conf.template /etc/nginx/templates/default.conf.template
-COPY index.html logo.pn[g] /usr/share/nginx/html/
+FROM python:3.12-alpine
+WORKDIR /app
+COPY server.py index.html admin.html logo.png ./
+VOLUME /data
 EXPOSE 4245
+CMD ["python", "-u", "server.py"]

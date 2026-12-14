@@ -6,13 +6,15 @@ Son dos servicios en Dokploy, los dos desde este repo:
 
 | Servicio | Dockerfile | Qué hace |
 |---|---|---|
-| **web** | `Dockerfile` | La página. nginx en el puerto **4245**. Va expuesta por el túnel de Cloudflare. |
+| **web** | `Dockerfile` | La página de la TV y el panel `/admin`. Servidor Python (sin dependencias) en el puerto **4245**. Va expuesta por el túnel de Cloudflare. |
 | **caster** | `caster/Dockerfile` | Vigila el Chromecast: si está libre le manda la página y cada ~50 min le pasa un token nuevo de Spotify. Sin dominio. |
 
 ## Variables de entorno
 
 **web**
 - `SPOTIFY_CLIENT_ID`
+- `ADMIN_PASSWORD`: contraseña del panel `/admin`. Usa una larga: el panel está en internet.
+- Volumen montado en `/data` (guarda la configuración del panel y las imágenes). Usa un volumen distinto al del caster, p. ej. `spotify-web-data`.
 
 **caster**
 - `SPOTIFY_CLIENT_ID`
@@ -26,6 +28,19 @@ Son dos servicios en Dokploy, los dos desde este repo:
 1. Despliega **web** y abre la URL → **Conectar Spotify** → copia el token.
 2. Pon el token en `SPOTIFY_REFRESH_TOKEN` del **caster** y despliégalo.
 3. En los logs del caster debe aparecer `Página enviada a la TV`.
+
+## Panel `/admin`
+
+En `https://chromecast.qbendicioncoffe.com/admin`, con la contraseña `ADMIN_PASSWORD`:
+
+- **Modo de la TV**
+  - *Normal*: carátula grande y las 3 siguientes.
+  - *Karaoke*: la letra sincronizada (de [LRCLIB](https://lrclib.net), gratis y sin clave) marcando la línea que suena, y solo la canción siguiente. Si una canción no tiene letra sincronizada, se ve como en modo normal. Si la letra va desfasada, ajusta los milisegundos.
+- **Pantallas**: menú, promociones o avisos con imagen y/o texto. Cada una aparece cada *X* minutos durante *Y* segundos. **Mostrar ahora en la TV** la lanza al momento para probarla.
+
+La TV lee los cambios cada 20 segundos, sin recargar.
+
+Prueba del servidor: `python3 test_server.py`.
 
 ## Raspberry Pi (sin caster)
 
