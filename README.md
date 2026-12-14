@@ -42,6 +42,7 @@ En una Pi la página guarda su propio refresh token y lo renueva sola, así que 
      # Tras un corte de luz, que Chromium no ofrezca "restaurar páginas"
      sed -i 's/"exited_cleanly":false/"exited_cleanly":true/; s/"exit_type":"[^"]*"/"exit_type":"Normal"/' \
        ~/.config/chromium/Default/Preferences 2>/dev/null
+     export XCURSOR_THEME=default
      exec cage -- chromium --kiosk --noerrdialogs --disable-infobars --no-first-run \
        --password-store=basic --lang=es --disable-features=Translate --hide-crash-restore-bubble \
        --disable-pinch --overscroll-history-navigation=0 \
@@ -53,6 +54,18 @@ En una Pi la página guarda su propio refresh token y lo renueva sola, así que 
    ssh usuario@raspberrypi.local
    echo 'VALOR_COPIADO' > ~/spotify-rt && chmod 600 ~/spotify-rt && sudo reboot
    ```
+
+**Puntero invisible.** La página oculta el puntero, pero cage dibuja el suyo al arrancar si hay un mouse conectado. Para que nunca se vea, instala un cursor transparente (una sola vez):
+```bash
+python3 -c '
+import os, struct
+d = os.path.expanduser("~/.icons/default/cursors"); os.makedirs(d, exist_ok=True)
+img = struct.pack("<9I", 36, 0xfffd0002, 24, 1, 1, 1, 0, 0, 0) + b"\0" * 4
+data = b"Xcur" + struct.pack("<3I", 16, 0x10000, 1) + struct.pack("<3I", 0xfffd0002, 24, 28) + img
+for n in ["default", "left_ptr", "text", "pointer", "hand2", "xterm"]:
+    open(os.path.join(d, n), "wb").write(data)
+'
+```
 
 El token va después del `#`, así que nunca sale de la Pi. Solo se usa cuando cambia; si Spotify lo renueva, la página guarda el nuevo. No uses `--incognito`: el token vive en el perfil de Chromium. Si Spotify lo revoca, la pantalla lo indica: repite el paso 3.
 
