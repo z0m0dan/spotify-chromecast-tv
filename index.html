@@ -94,7 +94,8 @@
             -webkit-mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent);
             mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent); }
   #lines { list-style: none; transition: transform .7s var(--ease); will-change: transform; }
-  #lines li { font: 700 4.8vh/1.25 'Plus Jakarta Sans', Inter, sans-serif; letter-spacing: -.01em; padding: 1.3vh 0;
+  /* Cada verso en un solo renglón (el llenado de color recorre el ancho); los largos se encogen en fitLines() */
+  #lines li { font: 700 4.8vh/1.25 'Plus Jakarta Sans', Inter, sans-serif; letter-spacing: -.01em; padding: 1.3vh 0; white-space: nowrap;
               opacity: .3; transform-origin: left center; transition: opacity .5s, transform .5s var(--ease); }
   #lines li.past { opacity: .5; }
   /* La línea que suena se llena de color mientras se canta. El fondo mide el doble y el navegador
@@ -511,6 +512,20 @@ function setLyrics(lines) {
     li.textContent = l.text;
     ol.appendChild(li);
   });
+  fitLines();
+  if (document.fonts) document.fonts.ready.then(fitLines); // vuelve a medir cuando termina de cargar la fuente
+}
+
+// Encoge los versos que no caben en un renglón (deja 6% libre para el scale(1.05) de la línea activa)
+function fitLines() {
+  const items = $('lines').children;
+  for (let n = 0; n < items.length; n++) {
+    const li = items[n];
+    li.style.fontSize = '';
+    const room = li.clientWidth * 0.94;
+    if (room > 0 && li.scrollWidth > room) li.style.fontSize = (parseFloat(getComputedStyle(li).fontSize) * room / li.scrollWidth) + 'px';
+  }
+  lyricIdx = -2; // recentra con las nuevas alturas
 }
 
 function tickLyrics() {
